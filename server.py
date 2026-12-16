@@ -53,12 +53,12 @@ def handle_line(client: Client, line: str):
 
     if cmd == "NICK":
         if not args:
-            client.send_numeric("431", "No nickname given")
+            client.send_numeric("431", "Nenhum apelido (nick) fornecido")
             return
         new = args[0]
         with lock:
             if new in clients:
-                client.send_numeric("433", f"{new} :Nickname is already in use")
+                client.send_numeric("433", f"{new} :Apelido ja esta em uso")
                 return
             old = client.nick
             if old:
@@ -71,42 +71,42 @@ def handle_line(client: Client, line: str):
             client.nick = new
             clients[new] = client
         if not client.user:
-            # aguarda USER
+            # aguarda comando USER
             return
-        client.send_numeric("001", f"Welcome {new}")
+        client.send_numeric("001", f"Bem-vindo ao servidor IRC, {new}!")
 
     elif cmd == "USER":
         if client.nick and client.user:
-            client.send_numeric("462", "You may not reregister")
+            client.send_numeric("462", "Voce nao pode se registrar novamente")
             return
         client.user = args[0] if args else "user"
         if client.nick:
-            client.send_numeric("001", f"Welcome {client.nick}")
+            client.send_numeric("001", f"Bem-vindo ao servidor IRC, {client.nick}!")
 
     elif cmd == "PING":
         client.send(f":server PONG server :{' '.join(args)}")
 
     elif cmd == "JOIN":
         if not client.nick:
-            client.send_numeric("451", "You have not registered")
+            client.send_numeric("451", "Voce ainda nao se registrou (use NICK e USER)")
             return
         if not args:
-            client.send_numeric("461", "JOIN :Not enough parameters")
+            client.send_numeric("461", "JOIN :Parametros insuficientes")
             return
         ch = args[0]
         with lock:
             members = channels.setdefault(ch, set())
             members.add(client.nick)
         client.send(f":{client.nick}!{client.nick}@local JOIN {ch}")
-        # 353 (NOME) + 366 (END OF NAMES)
+        # 353 (LISTA DE NOMES) + 366 (FIM DA LISTA)
         names = " ".join(sorted(channels[ch]))
         client.send_numeric("353", f"= {ch} :{names}")
-        client.send_numeric("366", f"{ch} :End of /NAMES list")
+        client.send_numeric("366", f"{ch} :Fim da lista de membros")
         broadcast(ch, f":{client.nick}!{client.nick}@local JOIN {ch}", exclude_nick=client.nick)
 
     elif cmd == "PART":
         if not args:
-            client.send_numeric("461", "PART :Not enough parameters")
+            client.send_numeric("461", "PART :Parametros insuficientes")
             return
         ch = args[0]
         with lock:
@@ -116,10 +116,23 @@ def handle_line(client: Client, line: str):
                     del channels[ch]
         broadcast(ch, f":{client.nick}!{client.nick}@local PART {ch}")
 
+    elif cmd == "NAMES":
+        if not args:
+            client.send_numeric("461", "NAMES :Informe o canal (Ex: /names #sala)")
+            return
+        ch = args[0]
+        with lock:
+            if ch in channels:
+                names = " ".join(sorted(channels[ch]))
+                client.send_numeric("353", f"= {ch} :Lista de pessoas ativas na sala {ch}: {names}")
+            else:
+                client.send_numeric("353", f"= {ch} :Lista de pessoas ativas na sala {ch}: (sala vazia ou inexistente)")
+            client.send_numeric("366", f"{ch} :Fim da lista de pessoas ativas")
+
     elif cmd == "PRIVMSG":
         # formato: PRIVMSG <target> :<texto>
         if ":" not in line:
-            client.send_numeric("412", "No text to send")
+            client.send_numeric("412", "Nenhum texto para enviar")
             return
         target = args[0]
         text = line.split(":", 1)[1]
@@ -130,13 +143,13 @@ def handle_line(client: Client, line: str):
             if dest:
                 dest.send(f":{client.nick}!{client.nick}@local PRIVMSG {target} :{text}")
             else:
-                client.send_numeric("401", f"{target} :No such nick")
+                client.send_numeric("401", f"{target} :Usuario nao encontrado")
 
     elif cmd == "QUIT":
         raise ConnectionAbortedError("QUIT")
 
     else:
-        client.send_numeric("421", f"{cmd} :Unknown command")
+        client.send_numeric("421", f"{cmd} :Comando desconhecido")
 
 
 def client_thread(conn, addr):
@@ -150,7 +163,7 @@ def client_thread(conn, addr):
             while b"\r\n" in client.buf:
                 raw, client.buf = client.buf.split(b"\r\n", 1)
                 if len(raw) > 510:  # IRC: linha <= 512 incl. CRLF
-                    client.send_numeric("400", "Line too long")
+                    client.send_numeric("400", "Linha muito longa (limite de 512 bytes)")
                     continue
                 try:
                     handle_line(client, raw.decode("utf-8", errors="replace"))
@@ -165,14 +178,14 @@ def client_thread(conn, addr):
             for ch in list(channels):
                 if client.nick in channels[ch]:
                     channels[ch].discard(client.nick)
-                    broadcast(ch, f":{client.nick}!{client.nick}@local QUIT :Quit")
+                    broadcast(ch, f":{client.nick}!{client.nick}@local QUIT :Saiu do chat")
                     if not channels[ch]:
                         del channels[ch]
         try:
             conn.close()
         except OSError:
             pass
-        logging.info("Disconnected %s", addr)
+        logging.info("Desconectado %s", addr)
 
 
 def main():
@@ -183,14 +196,14 @@ def main():
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind((HOST, PORT))
     srv.listen(50)
-    logging.info("IRC+TLS server on %s:%d", HOST, PORT)
+    logging.info("Servidor IRC+TLS ouvindo em %s:%d", HOST, PORT)
 
     while True:
         raw_conn, addr = srv.accept()
         try:
             tls_conn = ctx.wrap_socket(raw_conn, server_side=True)
         except ssl.SSLError as e:
-            logging.warning("TLS handshake failed from %s: %s", addr, e)
+            logging.warning("Falha no handshake TLS de %s: %s", addr, e)
             raw_conn.close()
             continue
         threading.Thread(target=client_thread, args=(tls_conn, addr), daemon=True).start()

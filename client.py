@@ -38,7 +38,7 @@ def main():
 
     threading.Thread(target=recv_loop, args=(sock,), daemon=True).start()
 
-    print("Commands: /join #canal  /part #canal  /msg target text  /quit")
+    print("Comandos disponiveis: /join #canal  /part #canal  /names #canal  /msg target text  /quit")
     try:
         while True:
             line = input("> ").strip()
@@ -59,10 +59,12 @@ def main():
                     break
                 elif cmd == "NICK":
                     sock.sendall(f"NICK {rest}\r\n".encode())
+                elif cmd == "NAMES":
+                    sock.sendall(f"NAMES {rest}\r\n".encode())
                 else:
-                    print("Unknown command")
+                    print("Comando desconhecido")
             else:
-                print("Use /msg <target> <text> (or /join a channel first and /msg #channel ...)")
+                print("Use /msg <alvo> <texto> (ou /join para entrar em um canal e depois /msg #canal ...)")
     except (KeyboardInterrupt, EOFError):
         pass
     finally:
