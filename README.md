@@ -28,34 +28,54 @@ Execute uma vez no diretório do projeto:
 
 ```bash
 openssl req -x509 -newkey rsa:2048 -keyout key.pem -out cert.pem -days 365 -nodes -subj "/CN=localhost"
+```
+
 Isso cria cert.pem (certificado público) e key.pem (chave privada).
+
 Não faça commit desses arquivos no Git.
-2. Executar o servidor
-Bash
+
+### 2. Executar o servidor
+
+```bash
 python server.py
+```
+
 O servidor escuta em 0.0.0.0:6697.
-3. Executar os clientes
+
+### 3. Executar os clientes
+
 Em terminais separados:
-Bash
+
+```bash
 python client.py alice
 python client.py bob
-Comandos do Cliente
+```
+
+## Comandos do Cliente
+
 Após conectar, use os seguintes comandos:
-Comando	Descrição
-/join #canal	Entrar em um canal
-/part #canal	Sair de um canal
-/names #canal	Listar usuários ativos em um canal
-/msg <alvo> <texto>	Enviar mensagem para um usuário (bob) ou canal (#teste)
-/nick <novo_nick>	Alterar nickname
-/quit	Desconectar
+
+| Comando | Descrição |
+| --- | --- |
+| `/join #canal` | Entrar em um canal |
+| `/part #canal` | Sair de um canal |
+| `/names #canal` | Listar usuários ativos em um canal |
+| `/msg <alvo> <texto>` | Enviar mensagem para um usuário (bob) ou canal (#teste) |
+| `/nick <novo_nick>` | Alterar nickname |
+| `/quit` | Desconectar |
+
 Exemplo de sessão:
-Text
+
+```text
 > /join #teste
 > /names #teste
 > /msg #teste olá pessoal
 > /msg bob mensagem direta
-Estrutura do Projeto
-Text
+```
+
+## Estrutura do Projeto
+
+```text
 .
 ├── server.py       # Servidor IRC (TLS)
 ├── client.py       # Cliente IRC (TLS)
@@ -63,5 +83,8 @@ Text
 ├── .gitignore      # Exclui arquivos *.pem
 └── cert.pem        # Gerado (não commitado)
 └── key.pem         # Gerado (não commitado)
-Licença
+```
+
+## Licença
+
 Este projeto é para fins acadêmicos. Use e modifique livremente.
