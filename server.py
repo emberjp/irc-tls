@@ -68,10 +68,16 @@ def handle_line(client: Client, line: str):
                         members.discard(old)
                         broadcast(ch, f":{old}!{old}@local NICK :{new}")
                         members.add(new)
+                client.send(f":{old}!{old}@local NICK :{new}")
             client.nick = new
             clients[new] = client
+
+        # Se já possuía um apelido anterior, encerra aqui (não reenvia o 001)
+        if old:
+            return
+
         if not client.user:
-            # aguarda comando USER
+            # aguarda comando USER na conexão inicial
             return
         client.send_numeric("001", f"Bem-vindo ao servidor IRC, {new}!")
 
